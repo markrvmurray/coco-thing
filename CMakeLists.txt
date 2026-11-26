@@ -16,6 +16,28 @@ if(NOT EXISTS "${PICOVIDEO}/src/video_render.cpp")
     message(FATAL_ERROR "PICOVIDEO=${PICOVIDEO} is not a pico-thing-video tree")
 endif()
 
+# The firmware commit those sources should come from is pinned in
+# pico-thing-video.lock. Every build compares the checkout with it, warns when
+# they differ, and stamps what it compiled into the app (cmake/firmware.cmake).
+set(FIRMWARE_LOCK ${CMAKE_SOURCE_DIR}/pico-thing-video.lock)
+set(FIRMWARE_SCRIPT ${CMAKE_SOURCE_DIR}/cmake/firmware.cmake)
+set(FIRMWARE_STAMP ${CMAKE_BINARY_DIR}/generated/firmware_stamp.h)
+include(${FIRMWARE_SCRIPT})
+firmware_stamp("${PICOVIDEO}" "${FIRMWARE_LOCK}" "${CMAKE_SOURCE_DIR}"
+    "${FIRMWARE_STAMP}")
+add_custom_target(firmware_stamp ALL
+    COMMAND ${CMAKE_COMMAND} -DMODE=stamp -DPICOVIDEO=${PICOVIDEO}
+        -DLOCK=${FIRMWARE_LOCK} -DSOURCE=${CMAKE_SOURCE_DIR}
+        -DOUT=${FIRMWARE_STAMP} -P ${FIRMWARE_SCRIPT}
+    BYPRODUCTS ${FIRMWARE_STAMP}
+    COMMENT "Comparing pico-thing-video with pico-thing-video.lock"
+    VERBATIM)
+add_custom_target(pin-firmware
+    COMMAND ${CMAKE_COMMAND} -DMODE=pin -DPICOVIDEO=${PICOVIDEO}
+        -DLOCK=${FIRMWARE_LOCK} -P ${FIRMWARE_SCRIPT}
+    COMMENT "Pinning pico-thing-video's commit in pico-thing-video.lock"
+    VERBATIM)
+
 find_package(Qt6 REQUIRED COMPONENTS Widgets SerialPort)
 qt_standard_project_setup()
 
@@ -63,8 +85,14 @@ add_library(termcore STATIC
     src/screentext.h
     src/traffic.cpp
     src/traffic.h
+    src/buildinfo.cpp
+    src/buildinfo.h
 )
 target_include_directories(termcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(termcore PRIVATE ${CMAKE_BINARY_DIR}/generated)
+add_dependencies(termcore firmware_stamp)
+set_source_files_properties(src/buildinfo.cpp PROPERTIES
+    COMPILE_DEFINITIONS COCO_THING_VERSION="${PROJECT_VERSION}")
 target_link_libraries(termcore PUBLIC pvcore Qt6::Gui Qt6::SerialPort)
 
 # Keys go to the firmware's HID cooker by physical position, which needs a
@@ -165,3 +193,8 @@ add_test(NAME traffic COMMAND test_traffic)
 add_executable(test_screentext tests/test_screentext.cpp)
 target_link_libraries(test_screentext PRIVATE termcore)
 add_test(NAME screentext COMMAND test_screentext)
+
+# The pin's comparison, on scratch git repositories.
+add_test(NAME firmware_pin COMMAND ${CMAKE_COMMAND}
+    -DSCRIPT=${FIRMWARE_SCRIPT} -DWORK=${CMAKE_BINARY_DIR}/test_firmware_pin
+    -P ${CMAKE_SOURCE_DIR}/tests/test_firmware_pin.cmake)

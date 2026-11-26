@@ -15,6 +15,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QSerialPortInfo>
 #include <QSettings>
 #include <QSplitter>
@@ -23,6 +24,7 @@
 #include <QtMath>
 
 
+#include "buildinfo.h"
 #include "fontface.h"
 #include "fw_platform.h"
 #include "connectdialog.h"
@@ -123,6 +125,12 @@ MainWindow::MainWindow(const QString &port_name, QWidget *parent)
 	QAction *prefs_action = conn->addAction("&Preferences…",
 	    shortcut(Qt::Key_Comma), this, &MainWindow::editPrefs);
 	prefs_action->setMenuRole(QAction::PreferencesRole);
+	// The build's own commit and the firmware sources it compiled.
+	QAction *about = conn->addAction("&About coco-thing", this, [this] {
+		QMessageBox::about(this, "About coco-thing", buildinfo_about());
+	});
+	about->setObjectName("aboutAction");
+	about->setMenuRole(QAction::AboutRole);
 
 	// The board's screen cannot be edited from here, so Cut copies.
 	QMenu *edit = menuBar()->addMenu("&Edit");

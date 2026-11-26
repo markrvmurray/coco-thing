@@ -27,6 +27,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QTextBlock>
 #include <QMouseEvent>
@@ -37,6 +38,7 @@
 #include <QTemporaryDir>
 
 
+#include "buildinfo.h"
 #include "connectdialog.h"
 #include "fontface.h"
 #include "linesettingsbox.h"
@@ -256,6 +258,37 @@ test_prefs_line_settings()
 	CHECK(box != nullptr && !box->applicable());
 }
 
+/* The About box names the build's own commit and the firmware sources it
+ * compiled, as the build stamped them. */
+static void
+test_about(MainWindow *w)
+{
+	QAction *about = w->findChild<QAction *>("aboutAction");
+	CHECK(about != nullptr && about->menuRole() == QAction::AboutRole);
+	if (about == nullptr)
+		return;
+	/* On macOS the about box is modeless: it is shown, not run. */
+	about->trigger();
+	QString text;
+	for (QWidget *top : QApplication::topLevelWidgets()) {
+		auto *box = qobject_cast<QMessageBox *>(top);
+		if (box != nullptr && box->isVisible()) {
+			text = box->text();
+			box->close();
+			delete box;
+		}
+	}
+	/* macOS gives the window back its activation as the box closes;
+	 * the offscreen platform does not. */
+	w->activateWindow();
+	spin(50);
+	CHECK(text.contains(QString("pico-thing-video ") +
+	    buildinfo_firmware()));
+	CHECK(text.contains(QString("(") + buildinfo_commit() + ")"));
+	CHECK(text.contains("not compile the firmware sources pinned") ==
+	    !buildinfo_firmware_pinned());
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -327,6 +360,7 @@ main(int argc, char *argv[])
 		CHECK(state != nullptr &&
 		    state->text().endsWith("(2400 8E2)"));
 	}
+	test_about(w);
 	Screen *screen = w->findChild<Screen *>();
 	CHECK(screen != nullptr);
 	screen->setFocus();

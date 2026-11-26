@@ -43,8 +43,7 @@ pieces: the serial link, the window, the keyboard and the pasteboard.
 - A checkout of **pico-thing-video**, the video firmware, whose sources are compiled in:
   https://github.com/markrvmurray/pico-thing-video. By default the build looks for it at
   `~/GitHub/PICO/pico-thing-video`; set `PICOVIDEO` to use another path.
-  Snapshots of the two are tagged in step: build coco-thing `SNAPSHOT-YYYYMMDD` against
-  pico-thing-video's tag of the same name.
+  Check out the commit named in `pico-thing-video.lock` (see below).
 
 ## Building
 
@@ -63,6 +62,24 @@ only the binary, so re-sign the bundle after copying:
 ditto build/coco-thing.app ~/Applications/coco-thing.app
 codesign --force --sign - ~/Applications/coco-thing.app
 ```
+
+### The firmware pin
+
+`pico-thing-video.lock` names the pico-thing-video commit (and its tags) whose `src/` and
+`include/` this tree compiles and was tested against. Every build compares the checkout with it.
+When they differ, because the checkout is on another commit or has uncommitted edits, the build
+prints a warning and goes ahead, and the About box names the sources actually compiled ("…, not
+the pinned …"). Commits that change only other files, such as the firmware's README, still match.
+
+To move the pin, check out and commit the firmware you want, then run the following, and commit the
+lock along with the change that needs it:
+
+```sh
+cmake --build build --target pin-firmware
+```
+
+Snapshots of the two repositories are tagged in step: coco-thing's `SNAPSHOT-YYYYMMDD` pins
+pico-thing-video's tag of the same name.
 
 ## Connecting
 
@@ -91,7 +108,6 @@ on printable characters, and the Help key is Insert.
   register window, which a serial link lacks. The firmware's VT100 queries (`ESC [ 6n`,
   `ESC [ 18 t`) do work, so a guest can still learn the text area.
 - The Tone command (`$1B $27`) is not played yet.
-- The firmware tree is not pinned. Any commit of it can be built, so use the matching snapshot tag.
 
 ## Licence
 

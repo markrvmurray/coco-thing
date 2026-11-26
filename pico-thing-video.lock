@@ -1,0 +1,5 @@
+# The pico-thing-video commit whose src/ and include/ coco-thing
+# compiles. Every build compares PICOVIDEO's against it. Pin the
+# checkout's commit with: cmake --build build --target pin-firmware
+commit 80ef18ec0ade49779967551b3fe2389197a2946c
+tag SNAPSHOT-20261125
